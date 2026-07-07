@@ -72,3 +72,165 @@ function clickLight(game, row, column) {
    updateGridButtons(game);
    
    // Check to see if the game is won
+   checkForWin(game);
+}
+
+// Creates the grid of buttons that represents the lights and clears the 
+// information <div>
+function createGameBoard(game, is5x5) {
+   // Get the grid <div> and clear existing content
+   const gameGrid = document.getElementById("gameGrid");
+   gameGrid.innerHTML = "";
+   
+   // Set the layout style based on game size
+   gameGrid.className = is5x5 ? "grid5x5" : "grid3x3";
+   
+   // Create the grid of buttons
+   for (let row = 0; row < game.rowCount; row++) {
+      for (let column = 0; column < game.columnCount; column++) {
+         // Create the button and append as a child to gameGrid
+         const button = document.createElement("input");
+         button.type = "button";
+         gameGrid.appendChild(button);
+         
+         // Set the button's click event handler
+         button.addEventListener("click", (e) => {
+            clickLight(game, row, column);
+         });
+      }
+   }
+   
+   // Update button styles from game.lights array
+   updateGridButtons(game);
+   
+   // Clear the information <div>
+   const infoDIV = document.getElementById("information");
+   infoDIV.innerHTML = "";
+}
+
+// Called when the page's DOM content loads. Adds click event listeners and 
+// starts a new 3x3 game.
+function domLoaded() {
+   // Add click event listener for the auto-solve button
+   const btnAutoSolve = document.getElementById("solveForMeButton");
+   btnAutoSolve.addEventListener("click", function() {
+      // Disable solveForMeButton first
+      btnAutoSolve.disabled = true;
+      
+      // Set the interval for making a step toward solving
+      currentGame.autoSolveIntervalID = setInterval(() => {
+         solveInterval(currentGame);
+      }, 250);
+   });
+   
+   // Add click event listeners for the two new game buttons
+   const btn3x3 = document.getElementById("newGame3x3Button");
+   btn3x3.addEventListener("click", function() {
+      newGame(currentGame, false);
+      btnAutoSolve.disabled = false;
+   });
+   const btn5x5 = document.getElementById("newGame5x5Button");
+   btn5x5.addEventListener("click", function() {
+      newGame(currentGame, true);
+      btnAutoSolve.disabled = false;
+   });
+   
+   // Start a new 3x3 game
+   newGame(currentGame, false);
+}
+
+// Resets to a random, winnable game with at least 1 light on
+function newGame(game, is5x5) {
+   // Clear the interval if auto-solving is happening
+   if (game.autoSolveIntervalID) {
+      clearInterval(game.autoSolveIntervalID);
+      game.autoSolveIntervalID = 0;
+   }
+   
+   // Set the number of rows and columns
+   if (is5x5) {
+      game.rowCount = 5;
+      game.columnCount = 5;
+   }
+   else {
+      game.rowCount = 3;
+      game.columnCount = 3;
+   }
+   
+   // Allocate the light array, with all lights off
+   const lightCount = game.rowCount * game.columnCount;
+   game.lights = [];
+   for (let i = 0; i < lightCount; i++) {
+      game.lights.push(false);
+   }
+   
+   // Perform a series of random toggles, which generates a game grid
+   // that is guaranteed to be winnable
+   while (allLightsOut(game)) {
+      // Reset the game's toggle history
+      game.toggleHistory = [];
+
+      // Generate random lights
+      for (let i = 0; i < 20; i++) {
+         const randRow = Math.floor(Math.random() * game.rowCount);
+         const randCol = Math.floor(Math.random() * game.columnCount);
+         
+         // Toggle at the location
+         toggle(game, randRow, randCol);
+         
+         // Store in toggle history so auto-solver can complete the game
+         game.toggleHistory.push([randRow, randCol]);
+      }
+   }
+   
+   // Create the UI
+   createGameBoard(game, is5x5);
+   
+   // Store the start time
+   game.startTime = new Date();
+}
+
+function solveInterval(game) {
+   // Action occurs only if the game is not yet won
+   if (!checkForWin(game)) {
+      // Pop the most recent move and apply to go back a step
+      const lastMove = game.toggleHistory.pop();
+      toggle(game, lastMove[0], lastMove[1]);
+   
+      // Update the HTML grid
+      updateGridButtons(game);
+   }
+}
+
+// Toggles the light at (row, column) and each orthogonally adjacent light
+function toggle(game, row, column) {
+   const locations = [
+      [row, column], [row - 1, column], [row + 1, column], 
+      [row, column - 1], [row, column + 1]
+   ];
+   for (let location of locations) {
+      row = location[0];
+      column = location[1];
+      if (row >= 0 && row < game.rowCount && 
+         column >= 0 && column < game.columnCount) {
+         // Compute array index
+         const index = row * game.columnCount + column;
+         
+         // Toggle the light
+         game.lights[index] = !game.lights[index];
+      }
+   }
+}
+
+// Updates the HTML grid's buttons based on game.lights
+function updateGridButtons(game) {
+   // Get the game grid <div>
+   const gameGrid = document.getElementById("gameGrid");
+   
+   // Update grid buttons based on the game's light array entries
+   for (let i = 0; i < game.lights.length; i++) {
+      // Update the button's style based on the light state
+      const button = gameGrid.children[i];
+      button.className = game.lights[i] ? "lightOn" : "lightOff";
+   }
+}
